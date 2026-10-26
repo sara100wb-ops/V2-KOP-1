@@ -1,7 +1,15 @@
+import java.util.Properties
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
     id("org.jetbrains.kotlin.plugin.compose")
+}
+
+val signingProps = Properties()
+val signingFile = file("signing.properties")
+if (signingFile.exists()) {
+    signingFile.inputStream().use { signingProps.load(it) }
 }
 
 android {
@@ -12,10 +20,29 @@ android {
         applicationId = "ir.madout2.v2kop"
         minSdk = 24
         targetSdk = 34
-        versionCode = 1
+        versionCode = (System.getenv("GITHUB_RUN_NUMBER") ?: "1").toInt()
         versionName = "1.0.0"
         ndk {
             abiFilters.addAll(listOf("arm64-v8a", "armeabi-v7a"))
+        }
+    }
+
+    signingConfigs {
+        if (signingFile.exists()) {
+            create("fixed") {
+                storeFile = file(signingProps.getProperty("storeFile"))
+                storePassword = signingProps.getProperty("storePassword")
+                keyAlias = signingProps.getProperty("keyAlias")
+                keyPassword = signingProps.getProperty("keyPassword")
+            }
+        }
+    }
+
+    buildTypes {
+        debug {
+            if (signingFile.exists()) {
+                signingConfig = signingConfigs.getByName("fixed")
+            }
         }
     }
 
