@@ -3,8 +3,6 @@ package ir.madout2.v2kop
 import android.app.Activity
 import android.content.Context
 import android.content.Intent
-import android.net.ConnectivityManager
-import android.net.NetworkCapabilities
 import android.net.TrafficStats
 import android.net.VpnService
 import android.os.Bundle
@@ -162,19 +160,6 @@ fun App() {
     LaunchedEffect(Unit) {
         Traffic.totalRx = prefs.getLong("trx", 0L)
         Traffic.totalTx = prefs.getLong("ttx", 0L)
-    }
-
-    LaunchedEffect(Unit) {
-        val cm = ctx.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
-        while (true) {
-            delay(2000)
-            val active = cm.activeNetwork
-            val caps = active?.let { cm.getNetworkCapabilities(it) }
-            val vpnUp = caps?.hasTransport(NetworkCapabilities.TRANSPORT_VPN) == true
-            if (!vpnUp && VpnState.conn == Conn.ON) {
-                VpnState.conn = Conn.OFF
-            }
-        }
     }
 
     LaunchedEffect(VpnState.conn) {
