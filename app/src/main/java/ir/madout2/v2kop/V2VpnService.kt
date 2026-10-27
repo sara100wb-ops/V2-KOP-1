@@ -3,14 +3,15 @@ package ir.madout2.v2kop
 import android.content.Intent
 import android.net.VpnService
 import android.os.ParcelFileDescriptor
+import android.system.Os
 import libv2ray.CoreCallbackHandler
 import libv2ray.CoreController
 import libv2ray.Libv2ray
 
 class V2VpnService : VpnService() {
 
-    private var tun: ParcelFileDescriptor? = null
     private var core: CoreController? = null
+    private var tunFd: Int = -1
     private val lock = Any()
 
     private val handler = object : CoreCallbackHandler {
@@ -59,7 +60,6 @@ class V2VpnService : VpnService() {
 
                 val pfd = b.establish()
                     ?: throw IllegalStateException("VPN permission is missing")
-                tun = pfd
 
                 try {
                     go.Seq.setContext(applicationContext)
@@ -69,7 +69,8 @@ class V2VpnService : VpnService() {
                 val c = Libv2ray.newCoreController(handler)
                 core = c
 
-                val fd = ParcelFileDescriptor.dup(pfd.fileDescriptor).detachFd()
+                val fd = pfd.detachFd()
+                tunFd = fd
                 c.startLoop(cfg, fd)
 
                 VpnState.startedAt = System.currentTimeMillis()
@@ -83,17 +84,26 @@ class V2VpnService : VpnService() {
         }
     }
 
+    private fun closeTun() {
+        val fd = tunFd
+        tunFd = -1
+        if (fd < 0) return
+        try {
+            val target = Os.readlink("/proc/self/fd/" + fd)
+            if (target.contains("tun")) {
+                ParcelFileDescriptor.adoptFd(fd).close()
+            }
+        } catch (e: Throwable) {
+        }
+    }
+
     private fun teardownLocked() {
         try {
             core?.stopLoop()
         } catch (e: Throwable) {
         }
         core = null
-        try {
-            tun?.close()
-        } catch (e: Throwable) {
-        }
-        tun = null
+        closeTun()
     }
 
     private fun teardown() {
